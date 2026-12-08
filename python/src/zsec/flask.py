@@ -4,7 +4,7 @@ from .auth import TokenVerifier
 from .errors import SecurityError, UnsupportedMedia, InvalidInput
 from .validation import Limits, parse_json, validate
 
-def init_security(app, verifier: TokenVerifier, *, max_body_bytes: int=128*1024):
+def init_security(app, verifier: TokenVerifier | None = None, *, max_body_bytes: int=128*1024, json_limits: Limits | None = None):
     from flask import g, jsonify, request
     from werkzeug.exceptions import RequestEntityTooLarge
     if type(max_body_bytes) is not int or max_body_bytes<1:
@@ -16,6 +16,15 @@ def init_security(app, verifier: TokenVerifier, *, max_body_bytes: int=128*1024)
     def context():
         # Generate server-owned identifier; external trace headers are not trusted.
         g.correlation_id = str(uuid4())
+        if json_limits is not None and request.is_json:
+            if request.headers.get('Content-Encoding', 'identity').lower() != 'identity':
+                raise UnsupportedMedia()
+            current = request.max_content_length
+            request.max_content_length = min(current, json_limits.max_bytes) if current is not None else json_limits.max_bytes
+            raw = request.get_data(cache=True)
+            if raw:
+                if not isinstance(parse_json(raw, json_limits), dict):
+                    raise InvalidInput()
     @app.errorhandler(SecurityError)
     def security_error(error):
         response = jsonify(error=error.code, correlation_id=g.get('correlation_id'))

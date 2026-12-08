@@ -1,5 +1,7 @@
 # zSec v0.1.0
 
+The sibling Zephyr projects are integrated. See [workspace installation and enforcement points](docs/WORKSPACE.md).
+
 Shared security libraries for the Zephyr ecosystem. This is a library monorepo, not a network service. Python is authoritative for backend enforcement; TypeScript is for UI validation only.
 
 ## Quick start

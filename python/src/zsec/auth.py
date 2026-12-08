@@ -49,7 +49,10 @@ class Principal:
         return tenant
 
 class TokenVerifier:
-    def __init__(self, config: AuthConfig, *, key_resolver=None):
+    def __init__(self, config: AuthConfig, *, key_resolver=None, leeway: int = 15):
+        if type(leeway) is not int or not 0 <= leeway <= 120:
+            raise ValueError('invalid JWT clock leeway')
+        self.leeway = leeway
         self.config = config
         self.jwks = jwt.PyJWKClient(config.issuer + '.well-known/jwks.json', timeout=5, lifespan=300)
         self.resolve_key = key_resolver or (lambda token: self.jwks.get_signing_key_from_jwt(token).key)
@@ -60,7 +63,8 @@ class TokenVerifier:
         if not token or any(c.isspace() for c in token):
             raise Unauthenticated()
         return self.verify(token)
-    def verify(self, token: str) -> Principal:
+    def verify_claims(self, token: str) -> dict:
+        """Verified access claims for identity authorities that resolve live membership separately."""
         if not isinstance(token,str) or not token or len(token)>16377:
             raise Unauthenticated()
         try:
@@ -68,7 +72,7 @@ class TokenVerifier:
             if header.get('alg') != 'RS256' or not isinstance(header.get('kid'),str) or not 1 <= len(header['kid']) <= 256 or any(k in header for k in ('jku','jwk','x5u','crit')):
                 raise Unauthenticated()
             claims = jwt.decode(token, self.resolve_key(token), algorithms=['RS256'], issuer=self.config.issuer,
-                audience=self.config.audience, options={'require':['exp','iat','sub','iss','aud']}, leeway=15)
+                audience=self.config.audience, options={'require':['exp','iat','sub','iss','aud']}, leeway=self.leeway)
         except jwt.PyJWKClientConnectionError:
             raise Unavailable() from None
         except (jwt.PyJWTError, ValueError, TypeError):
@@ -77,6 +81,12 @@ class TokenVerifier:
         scope = claims.get('scope','')
         if not isinstance(subject,str) or not subject or len(subject)>200 or any(ord(c)<32 for c in subject) or not isinstance(scope,str):
             raise Unauthenticated()
+        return claims
+
+    def verify(self, token: str) -> Principal:
+        claims = self.verify_claims(token)
+        subject = claims['sub']
+        scope = claims.get('scope', '')
         scopes = frozenset(scope.split())
         service = self.config.service_identities.get(subject)
         if service:

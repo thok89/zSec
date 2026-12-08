@@ -1,6 +1,6 @@
 # Integration boundaries and migration
 
-The initial zAudit and zAdmin ZIP source contracts were inspected when creating this version. The exact URLs are `/api/v1/events` and `/api/v1/internal/companies/{company_id}/policy`. Confirm deployed versions before changing code. zAuth source was not available.
+The workspace integration has been checked against the sibling zAuth, zAdmin, zAudit, zCloud, zSync, zStorage and zDeploy checkouts. See WORKSPACE.md for the implemented enforcement points. The exact URLs are `/api/v1/events` and `/api/v1/internal/companies/{company_id}/policy`. Confirm deployed versions before changing code.
 
 ## Adopt incrementally
 
